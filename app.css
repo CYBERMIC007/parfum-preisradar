@@ -1,0 +1,258 @@
+/* Parfum Preisradar
+   Papier, Druckfarbe, Duftfamilien. Schriften: Ortica (Namen, Überschriften)
+   und Archivo (Text; Preise schmal gesetzt wie die Stationsuhr in CyberCut). */
+
+@font-face { font-family: Ortica; src: url(schrift/ortica-light.woff2) format("woff2"); font-weight: 300; font-display: block; }
+@font-face { font-family: Ortica; src: url(schrift/ortica-regular.woff2) format("woff2"); font-weight: 400; font-display: block; }
+@font-face { font-family: Archivo; src: url(schrift/archivo.woff2) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: block; }
+
+:root {
+  --papier: #ffffff; --blatt: #ffffff; --tinte: #1c1d20; --leise: #62646c; --linie: #d8dade; --feld: #eff0f3;
+  --signal: #b80f47; --auf-signal: #ffffff;
+  --rand: 20px; --leiste: 58px;
+  --oben: env(safe-area-inset-top, 0px); --unten: env(safe-area-inset-bottom, 0px);
+  /* Tafelfarben = Duftfamilie. Immer hell, damit weiße Produktfotos darin aufgehen. */
+  --orientalisch: #e2b04c; --holzig: #c3a48f; --zitrus: #d9de6c; --fruchtig: #f3adb3; --blumig: #d9a6d2; --suess: #f2dca2;
+  --wuerzig: #b79bb0; --chypre: #a4b893; --frisch: #a9d0dd; --kraeuter: #bcd2bb; --rein: #d5e0ec; --ohne: #dcd8e8;
+  --druck: #1c1d20;          /* Text auf den Tafeln, in beiden Ansichten dunkel */
+}
+:root[data-ansicht="dunkel"] {
+  --papier: #1c1d20; --blatt: #232428; --tinte: #f2f2f4; --leise: #a6a8b0; --linie: #3b3d44; --feld: #2b2d32;
+  --signal: #ff6f9b; --auf-signal: #1c1d20;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-ansicht="hell"]) {
+    --papier: #1c1d20; --blatt: #232428; --tinte: #f2f2f4; --leise: #a6a8b0; --linie: #3b3d44; --feld: #2b2d32;
+    --signal: #ff6f9b; --auf-signal: #1c1d20;
+  }
+}
+
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html { background: var(--papier); -webkit-text-size-adjust: 100%; }
+body {
+  font: 400 15px/1.45 Archivo, -apple-system, sans-serif; color: var(--tinte); background: var(--papier);
+  font-variant-numeric: tabular-nums lining-nums; -webkit-font-smoothing: antialiased; overscroll-behavior-y: none;
+}
+button, input, select { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; text-align: inherit; cursor: pointer; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+main { outline: 0; min-height: 100vh; min-height: 100dvh; padding-bottom: calc(var(--leiste) + var(--unten) + 36px); max-width: 560px; margin: 0 auto; }
+h1, h2, h3, .name { font-family: Ortica, Georgia, serif; font-weight: 300; letter-spacing: -.005em; text-wrap: balance; }
+h2 { font-size: 29px; line-height: 1.1; }
+.leise { color: var(--leise); }
+.ziffer { font-stretch: 62%; font-weight: 500; letter-spacing: .005em; white-space: nowrap; line-height: 1; }
+svg.s { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* Farbtafel mit freigestelltem Flakon: Das Weiß des Fotos verschwindet im Druck */
+.tafel { position: relative; background: var(--ton, var(--ohne)); overflow: hidden; color: var(--druck); isolation: isolate; }
+.tafel img { display: block; width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; }
+/* Manche Shops lassen viel Weiß um den Flakon: näher heranholen */
+.tafel img.nah { transform: scale(1.24); } .tafel img.naeher { transform: scale(1.5); }
+.tafel .ersatz { position: absolute; inset: 0; display: grid; place-items: center; }
+.tafel .ersatz svg { width: 38%; height: 38%; max-width: 90px; stroke-width: .8; opacity: .55; }
+.f-orientalisch { --ton: var(--orientalisch); } .f-holzig { --ton: var(--holzig); } .f-zitrus { --ton: var(--zitrus); }
+.f-fruchtig { --ton: var(--fruchtig); } .f-blumig { --ton: var(--blumig); } .f-suess { --ton: var(--suess); }
+.f-wuerzig { --ton: var(--wuerzig); } .f-chypre { --ton: var(--chypre); } .f-frisch { --ton: var(--frisch); }
+.f-kraeuter { --ton: var(--kraeuter); } .f-rein { --ton: var(--rein); }
+
+/* ---------- Titelseite ---------- */
+.titel { display: block; width: 100%; padding: calc(var(--oben) + 14px) var(--rand) 22px; }
+.titel .kopf { font: 300 min(10.72vw, 60px)/1 Ortica, Georgia, serif; letter-spacing: -.018em; white-space: nowrap; margin: 0 -2px; }
+.titel .nummer { position: relative; z-index: 1; display: grid; width: max-content; font-size: 13px; line-height: 1.35; padding-top: 7px; }
+.titel .bild { height: min(86vw, 46vh, 430px); margin: -66px calc(-1 * var(--rand) / 2) 0; mix-blend-mode: multiply; }
+.titel .bild img { filter: contrast(1.02); }
+.titel .unter { display: grid; grid-template-columns: 1fr auto; gap: 2px 16px; align-items: end; padding-top: 12px; }
+.titel .marke { font-size: 15px; }
+.titel .name { font-size: min(39px, 9.900vw); line-height: 1; grid-column: 1; overflow-wrap: break-word; }
+.titel .ziffer { font-size: min(62px, 15.500vw); grid-column: 2; grid-row: 1 / span 2; margin-bottom: -5px; }
+.titel .grund { grid-column: 1 / -1; padding-top: 11px; font-size: 15px; line-height: 1.4; max-width: 36ch; }
+
+/* ---------- Abschnitte und Zeilen ---------- */
+section { padding: 34px var(--rand) 0; }
+section > h2 + * { margin-top: 14px; }
+.kopfzeile { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.mehr { font-size: 14px; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; padding: 10px 0; }
+.seitenkopf { padding: calc(var(--oben) + 18px) var(--rand) 0; }
+.seitenkopf h1 { font-size: 39px; line-height: 1.05; }
+.seitenkopf p { margin-top: 4px; }
+
+.zeile { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; gap: 14px; align-items: center; width: 100%; padding: 8px 0; }
+.zeile .tafel { width: 58px; height: 72px; padding: 5px; }
+.zeile .name { font-size: 21px; line-height: 1.12; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.zeile .unter { font-size: 13px; line-height: 1.35; color: var(--leise); margin-top: 3px; }
+.zeile .rechts { text-align: right; display: grid; justify-items: end; gap: 7px; }
+.zeile .ziffer { font-size: 27px; }
+.zeile .weg { font-size: 13px; color: var(--leise); max-width: 74px; line-height: 1.25; }
+.zeile.ruht .tafel, .zeile.ruht .mitte { opacity: .5; }
+.wartet { display: inline-flex; align-items: center; gap: 6px; color: var(--signal); }
+.wartet::before { content: ""; width: 6px; height: 6px; border-radius: 3px; background: var(--signal); animation: puls 1.6s ease-in-out infinite; }
+@keyframes puls { 50% { opacity: .25; } }
+
+/* Preisspanne: tiefster bis höchster Preis, Strich = deine Schwelle, Punkt = heute */
+.spanne { display: block; width: 74px; height: 12px; overflow: visible; }
+.spanne line { stroke: var(--linie); stroke-width: 1.5; }
+.spanne .schwelle { stroke: var(--tinte); stroke-width: 1.5; }
+.spanne circle { fill: var(--tinte); }
+.spanne.gut circle { fill: var(--signal); }
+
+.marke-kopf { font-size: 13px; color: var(--leise); padding: 20px 0 2px; }
+.marke-kopf:first-child { padding-top: 6px; }
+
+/* Waagrechter Streifen mit Neuheiten */
+.streifen { display: flex; gap: 12px; overflow-x: auto; margin: 14px calc(-1 * var(--rand)) 0; padding: 0 var(--rand); scroll-snap-type: x proximity; scroll-padding: var(--rand); scrollbar-width: none; }
+.streifen::-webkit-scrollbar { display: none; }
+.streifen .stueck { flex: 0 0 43%; max-width: 210px; scroll-snap-align: start; }
+.raster { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 12px; }
+.stueck { display: block; width: 100%; align-self: start; }
+.stueck .tafel { aspect-ratio: 4 / 5; padding: 14px 10px; }
+.stueck .marke { font-size: 13px; color: var(--leise); margin-top: 9px; }
+.stueck.breit .marke:empty { display: none; }
+.stueck .name { font-size: 20px; line-height: 1.12; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.stueck .preis { display: flex; align-items: baseline; gap: 8px; margin-top: 7px; }
+.stueck .ziffer { font-size: 24px; }
+.stueck s, .alt { color: var(--leise); text-decoration-thickness: 1px; font-size: 14px; font-stretch: 75%; }
+.stueck .shop { font-size: 13px; color: var(--leise); margin-top: 3px; }
+.raster .stueck.breit { grid-column: 1 / -1; } .stueck.breit .tafel { aspect-ratio: 353 / 300; } .stueck.breit .name { font-size: 29px; line-height: 1.06; } .stueck.breit .ziffer { font-size: 34px; }
+.auf-liste { position: absolute; right: 8px; top: 8px; width: 20px !important; height: 20px !important; }
+.datum { font-size: 14px; padding: 26px 0 12px; }
+.datum:first-child { padding-top: 0; }
+
+.absatz { font: 300 22px/1.36 Ortica, Georgia, serif; text-wrap: pretty; }
+.absatz b { font-weight: 400; }
+.klein { font-size: 13px; line-height: 1.45; color: var(--leise); }
+
+/* ---------- Suche, Reiter ---------- */
+.suche { display: flex; align-items: center; gap: 10px; margin: 16px var(--rand) 0; border-bottom: 1px solid var(--tinte); }
+.suche input { flex: 1; min-width: 0; border: 0; background: none; font-size: 17px; padding: 10px 0; outline: 0; border-radius: 0; appearance: none; }
+.suche input::placeholder { color: var(--leise); opacity: 1; }
+.reiter { display: flex; gap: 20px; overflow-x: auto; padding: 12px var(--rand) 0; scrollbar-width: none; }
+.reiter::-webkit-scrollbar { display: none; }
+.reiter button { white-space: nowrap; font-size: 15px; color: var(--leise); padding: 8px 0 7px; border-bottom: 2px solid transparent; }
+.reiter button[aria-pressed="true"] { color: var(--tinte); border-color: var(--signal); }
+.reiter small { font-size: 12px; font-stretch: 80%; margin-left: 4px; vertical-align: 2px; }
+.reiter.zweit { padding-top: 2px; } .reiter.zweit button { font-size: 14px; padding: 7px 0 5px; }
+.liste { padding: 12px var(--rand) 0; }
+.leer { padding: 40px var(--rand); text-align: center; }
+.leer h2 { margin-bottom: 8px; }
+
+/* ---------- Leiste unten ---------- */
+#leiste { position: fixed; z-index: 5; left: 0; right: 0; bottom: 0; background: var(--papier); border-top: 1px solid var(--linie); padding-bottom: calc(var(--unten) * .72); }
+#leiste > div { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, 1fr); height: var(--leiste); }
+#leiste button { display: grid; justify-items: center; align-content: center; gap: 3px; font-size: 11px; color: var(--leise); }
+#leiste button[aria-current="page"] { color: var(--tinte); font-weight: 600; }
+#leiste button[aria-current="page"] svg { stroke-width: 1.9; }
+#leiste button { position: relative; } #leiste .warte-punkt { position: absolute; top: 8px; left: calc(50% + 12px); width: 7px; height: 7px; border-radius: 4px; background: var(--signal); animation: puls 1.6s ease-in-out infinite; }
+#leiste .plus svg { color: var(--signal); }
+
+/* ---------- Blatt (Detail, Hinzufügen) ---------- */
+#blatt { position: fixed; inset: 0; z-index: 10; }
+#blatt .flaeche { position: absolute; inset: 0; background: var(--blatt); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; animation: hoch .34s cubic-bezier(.2, .8, .2, 1); padding-bottom: calc(var(--unten) + 34px); }
+#blatt.zu .flaeche { transform: translateY(100%); transition: transform .24s ease-in; }
+#blatt .innen { max-width: 560px; margin: 0 auto; }
+@keyframes hoch { from { transform: translateY(100%); } }
+.schliessen { position: fixed; z-index: 2; top: var(--oben); right: max(0px, calc(50vw - 280px)); width: 52px; height: 52px; display: grid; place-items: center; background: var(--blatt); color: var(--tinte); }
+.gross { padding: calc(var(--oben) + 18px) var(--rand) 18px; }
+.gross .bild { height: min(74vw, 42vh, 400px); }
+.gross .familie { position: absolute; left: var(--rand); bottom: 14px; font-size: 13px; }
+.detail { padding: 18px var(--rand) 0; }
+.detail .marke { font-size: 15px; }
+.detail h1 { font-size: 38px; line-height: 1.02; overflow-wrap: anywhere; }
+.detail .zusatz { color: var(--leise); margin-top: 6px; }
+.jetzt { display: flex; align-items: flex-end; gap: 14px; margin-top: 16px; }
+.jetzt .ziffer { font-size: 70px; margin: 0 0 -6px -2px; }
+.jetzt p { font-size: 14px; line-height: 1.35; padding-bottom: 1px; }
+.urteil { margin-top: 15px; font: 300 21px/1.34 Ortica, Georgia, serif; text-wrap: pretty; }
+.urteil b { font-weight: 400; }
+.knopf { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; min-height: 52px; padding: 12px 18px; background: var(--tinte); color: var(--papier); font-weight: 600; font-size: 16px; text-decoration: none; text-align: center; }
+.knopf.hell { background: none; color: var(--tinte); box-shadow: inset 0 0 0 1px var(--tinte); }
+.knopf.signal { background: var(--signal); color: var(--auf-signal); }
+.knopf:disabled { opacity: .45; }
+.knopf + .knopf { margin-top: 10px; }
+.detail .knopf:first-of-type { margin-top: 20px; }
+.teil { padding: 36px var(--rand) 0; }
+.teil > h2 { margin-bottom: 14px; }
+
+/* Preisverlauf */
+.verlauf { position: relative; margin: 0 calc(-1 * var(--rand)); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.verlauf svg { display: block; width: 100%; height: 210px; overflow: visible; }
+.verlauf .saft { fill: var(--ton, var(--ohne)); opacity: .62; }
+.verlauf .kante { fill: none; stroke: var(--tinte); stroke-width: 2; stroke-linejoin: round; }
+.verlauf .ziel { stroke: var(--signal); stroke-width: 1.5; stroke-dasharray: 2 4; stroke-linecap: round; }
+.verlauf text { font: 400 12px Archivo, sans-serif; font-stretch: 80%; fill: var(--leise); }
+.verlauf text.ziel-text { fill: var(--tinte); }
+.verlauf .lot { stroke: var(--tinte); stroke-width: 1; }
+.verlauf .punkt { fill: var(--tinte); stroke: var(--blatt); stroke-width: 2; }
+.ablesen { display: flex; justify-content: space-between; align-items: baseline; min-height: 30px; }
+.ablesen .ziffer { font-size: 25px; }
+.werte { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; margin-top: 16px; }
+.werte dt { font-size: 13px; color: var(--leise); } .werte dd { margin: 3px 0 0; } .werte .ziffer { font-size: 25px; } .werte small { display: block; font-size: 12px; color: var(--leise); margin-top: 4px; }
+
+/* Shop-Vergleich */
+.angebot { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 14px; padding: 13px 0; border-top: 1px solid var(--linie); text-decoration: none; }
+.angebot .wer { font-size: 17px; align-self: end; } .angebot .ziffer { font-size: 27px; text-align: right; align-self: end; }
+.angebot .was { font-size: 13px; line-height: 1.42; color: var(--leise); } .angebot .dazu { font-size: 13px; color: var(--leise); text-align: right; white-space: nowrap; }
+.angebot.erster { background: var(--ton, var(--ohne)); color: var(--druck); border: 0; margin: 0 calc(-1 * var(--rand)); padding: 15px var(--rand) 16px; }
+.angebot.erster .was, .angebot.erster .dazu { color: var(--druck); } .angebot.erster .ziffer { font-size: 40px; } .angebot.erster + .angebot { border-top: 0; }
+.angebot.nicht .wer, .angebot.nicht .ziffer { color: var(--leise); } .angebot.nicht .ziffer { font: 400 13px/1.6 Archivo; font-stretch: 100%; }
+
+/* Formulare */
+.feld { display: block; padding-top: 18px; }
+.feld > span { display: block; font-size: 15px; }
+.feld small { display: block; font-size: 13px; line-height: 1.4; color: var(--leise); margin-top: 5px; }
+.feld input { width: 100%; border: 0; border-bottom: 1px solid var(--tinte); background: none; font-size: 18px; padding: 8px 0; border-radius: 0; outline: 0; appearance: none; }
+.feld input:focus { border-bottom: 2px solid var(--signal); padding-bottom: 7px; }
+.feld input.geld { font-size: 38px; font-stretch: 62%; font-weight: 500; padding: 4px 0; line-height: 1.1; }
+.feld input::placeholder { color: var(--leise); opacity: .7; }
+.paar { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.fehler { color: var(--signal); font-size: 14px; min-height: 20px; padding-top: 10px; }
+.teil .knopf { margin-top: 18px; } .teil .knopf + .knopf { margin-top: 10px; }
+
+/* ---------- Steuerung: Graphit wie das Studio ---------- */
+.studio { --papier: #1c1d20; --blatt: #1c1d20; --tinte: #f2f2f4; --leise: #a6a8b0; --linie: #3b3d44; --feld: #2b2d32; --signal: #ff6f9b; --auf-signal: #1c1d20; background: var(--papier); color: var(--tinte); }
+.uhr { padding: 22px var(--rand) 0; }
+.uhr label { display: block; position: relative; }
+.uhr .ziffer { display: block; font-size: min(41vw, 220px); line-height: .84; letter-spacing: -.005em; margin-left: -4px; font-weight: 600; }
+.uhr input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 18px; }
+.uhr .dazu { display: flex; justify-content: space-between; gap: 16px; margin-top: 14px; align-items: baseline; }
+.zustand { display: flex; gap: 10px; align-items: baseline; margin-top: 18px; line-height: 1.42; }
+.zustand i { flex: none; width: 8px; height: 8px; border-radius: 4px; background: var(--leise); transform: translateY(-1px); }
+.zustand.da i { background: #7fd3a5; }
+.schalter { display: grid; grid-template-columns: minmax(0, 1fr) 50px; gap: 16px; align-items: center; width: 100%; padding: 11px 0; border-top: 1px solid var(--linie); min-height: 58px; }
+.schalter small { display: block; font-size: 13px; line-height: 1.38; color: var(--leise); margin-top: 1px; }
+.schalter i { display: block; width: 50px; height: 26px; border: 1.5px solid var(--leise); position: relative; transition: background .16s, border-color .16s; }
+.schalter i::after { content: ""; position: absolute; top: 3px; bottom: 3px; left: 3px; width: 17px; background: var(--leise); transition: transform .16s, background .16s; }
+.schalter[aria-checked="true"] i { background: var(--tinte); border-color: var(--tinte); }
+.schalter[aria-checked="true"] i::after { transform: translateX(24px); background: var(--papier); }
+.protokoll li { list-style: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; padding: 11px 0; border-top: 1px solid var(--linie); }
+.protokoll ul { padding: 0; } .protokoll small { grid-column: 1 / -1; font-size: 13px; line-height: 1.4; color: var(--leise); } .protokoll time { font-size: 13px; color: var(--leise); }
+.protokoll .f small { color: var(--signal); }
+.wahl { display: grid; grid-template-columns: repeat(3, 1fr); box-shadow: inset 0 0 0 1px var(--linie); }
+.wahl button { min-height: 46px; text-align: center; font-size: 15px; color: var(--leise); }
+.wahl button[aria-pressed="true"] { background: var(--tinte); color: var(--papier); font-weight: 600; }
+
+/* ---------- Meldung, Zugang ---------- */
+#meldung { position: fixed; z-index: 20; left: 12px; right: 12px; bottom: calc(var(--leiste) + var(--unten) + 14px); display: grid; justify-items: center; pointer-events: none; }
+#meldung p { background: #1c1d20; color: #f2f2f4; box-shadow: 0 0 0 1px #ffffff26; padding: 13px 17px; max-width: 460px; font-size: 15px; line-height: 1.4; animation: auf .2s ease-out; }
+@keyframes auf { from { opacity: 0; transform: translateY(8px); } }
+.zugang { min-height: 100vh; min-height: 100dvh; margin-bottom: calc(-1 * (var(--leiste) + var(--unten) + 36px)); padding: calc(var(--oben) + 14px) var(--rand) calc(var(--unten) + 26px); background: var(--frisch); color: var(--druck); display: flex; flex-direction: column; --tinte: #1c1d20; --leise: #3c4a50; --signal: #b80f47; --papier: #fff; }
+.zugang .kopf { font: 300 min(10.72vw, 60px)/1 Ortica, Georgia, serif; letter-spacing: -.018em; white-space: nowrap; margin: 0 -2px; }
+.zugang svg.flakon { flex: 1; min-height: 160px; width: 46%; margin: 20px auto; fill: none; stroke: var(--druck); stroke-width: .4; stroke-linecap: round; stroke-linejoin: round; }
+.zugang .knopf { margin-top: 16px; }
+
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
+
+/* Span-Bausteine in Knöpfen verhalten sich wie Blöcke */
+.b { display: block; }
+span.b.name { display: -webkit-box; } .titel span.b.name { display: block; }
+span.b.preis { display: flex; } span.b.rechts { display: grid; } span.b.unter { display: block; } .titel span.b.unter { display: grid; } 
+.farben { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 14px; }
+.farben .tafel { padding: 26px 10px 8px; font-size: 13px; }
+.zeitraum { padding: 8px 0 0; } .vhinweis { margin-top: 12px; } .unterknopf { margin-top: 10px; } .zeitknopf { margin-top: 18px; } .leerchart { padding: 30px 20px; }
+.neuliste { padding-top: 22px; } .ende { padding-bottom: 30px; } .formular { padding-top: 8px; }
+.jetzt + .urteil { margin-top: 15px; } .detail .wartet { margin-top: 12px; }
+html.fest, html.fest body { overflow: hidden; }
+body.im-studio { background: #1c1d20; }
+.studio { min-height: 100vh; margin-bottom: calc(-1 * (var(--leiste) + var(--unten) + 36px)); padding-bottom: calc(var(--leiste) + var(--unten) + 36px); }
+#leiste.studio { min-height: 0; margin: 0; padding-bottom: calc(var(--unten) * .72); }
