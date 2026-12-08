@@ -3,7 +3,7 @@
    den persönlichen Link (#z=…) und wird nur an Google übertragen, nie an GitHub. */
 "use strict";
 
-const VERSION = "1.0.0";
+const VERSION = "1.0.1";
 const $ = (s, w) => (w || document).querySelector(s);
 const e = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const link = (u) => (/^https?:\/\//.test(u || "") ? e(u) : "");
@@ -47,7 +47,7 @@ const FAMILIEN = { orientalisch: "orientalisch", holzig: "holzig", zitrus: "zitr
   "würzig": "wuerzig", chypre: "chypre", frisch: "frisch", "kräuterduft": "kraeuter", rein: "rein" };
 const FAMILIE_NAME = { zitrus: "Zitrus", chypre: "Chypre", "kräuterduft": "Kräuter" };
 const ton = (f) => (FAMILIEN[f] ? " f-" + FAMILIEN[f] : "");
-const familie = (f) => (f ? FAMILIE_NAME[f] || f[0].toUpperCase() + f.slice(1) : "");
+const familie = (f) => (f ? e(FAMILIE_NAME[f] || f[0].toUpperCase() + f.slice(1)) : "");
 
 /* ---------- Symbole, eigens gezeichnet ---------- */
 const FLAKON = '<path d="M9.6 2.5h4.8v3.6H9.6zM10.6 6.1v2.1M13.4 6.1v2.1M7.4 8.2h9.2l1.6 2v9.6a1.7 1.7 0 0 1-1.7 1.7h-9a1.7 1.7 0 0 1-1.7-1.7v-9.6z"/>';
@@ -188,8 +188,8 @@ function zeile(p, mitMarke) {
 function stueck(n, i, drauf, breit) {
   return `<button class="stueck${breit ? " breit" : ""}" data-tu="neuheit" data-i="${i}"><span class="tafel${ton(n.f)}" >${bild(n.b, 1)}${drauf ? sym("haken", "auf-liste") : ""}</span>
     <span class="marke leise">${e(n.m) || (breit ? "" : "\u00a0")}</span><span class="name">${e(n.n)}</span>
-    <span class="preis"><span class="ziffer">${euro(n.p)}</span>${n.a === "g" && n.pc ? `<span class="alt">${Math.round(n.pc)}\u202f%</span>` : n.st && n.st > n.p ? `<s>${euro(n.st)}</s>` : ""}</span>
-    <span class="shop">${e(n.s)}</span></button>`;
+    <span class="preis"><span class="ziffer">${euro(n.p)}</span>${n.da === false ? "" : n.a === "g" && n.pc ? `<span class="alt">${Math.round(n.pc)}\u202f%</span>` : n.st && n.st > n.p ? `<s>${euro(n.st)}</s>` : ""}</span>
+    <span class="shop">${e(n.s)}${n.da === false ? ", nicht lieferbar" : ""}</span></button>`;
 }
 const block = (html) => html.replace(/<span class="(marke|name|preis|shop|unter|mitte|rechts|tafel|weg)/g, '<span class="b $1');
 
@@ -203,7 +203,7 @@ function seiteHeute() {
       <span class="b unter"><span class="b marke">${e(t.m)}</span><span class="b name">${e(t.n)}</span><span class="ziffer">${euro(t.p)}</span>
       <span class="b grund">${urteil(t)} Bei ${e(t.s)}.</span></span></button>`;
   } else {
-    const n = D.neu.findIndex((x) => x.a === "n" && x.b);
+    const n = D.neu.findIndex((x) => x.a === "n" && x.b && x.da !== false);
     const x = D.neu[n];
     html = x ? `<button class="titel tafel${ton(x.f)}" data-tu="neuheit" data-i="${n}">${kopf}<span class="b bild">${bild(x.b)}</span>
       <span class="b unter"><span class="b marke">${e(x.m)}</span><span class="b name">${e(x.n)}</span><span class="ziffer">${euro(x.p)}</span>
@@ -217,7 +217,7 @@ function seiteHeute() {
     html += `<section><h2>Auch gerade günstig</h2><div>${weitere.slice(0, 6).map((p) => zeile(p, 1)).join("")}</div>
       ${weitere.length > 6 ? `<button class="mehr" data-tu="guenstig">Alle ${l.filter((p) => p.al && p.x !== "pausiert").length} anzeigen</button>` : ""}</section>`;
   }
-  const neue = D.neu.map((n, i) => [n, i]).filter(([n]) => n.a === "n" && n.b).slice(0, 12), auf = new Set(l.map((p) => kern(p.u)));
+  const neue = D.neu.map((n, i) => [n, i]).filter(([n]) => n.a === "n" && n.b && n.da !== false).slice(0, 12), auf = new Set(l.map((p) => kern(p.u)));
   if (neue.length) {
     html += `<section><div class="kopfzeile"><h2>Neu in den Shops</h2><button class="mehr" data-tu="seite" data-s="neu">Alle</button></div>
       <div class="streifen">${neue.map(([n, i]) => stueck(n, i, auf.has(kern(n.u)))).join("")}</div></section>`;
@@ -325,7 +325,7 @@ function macText() {
   if (netzFehler) return ["", netzFehler];
   if (!netz.mac) return ["", "Dein MacBook hat sich noch nicht gemeldet."];
   const alt = netz.jetzt - netz.mac + (Date.now() - netz.geholt);
-  return alt < 4 * 60000 ? ["da", "Dein MacBook ist erreichbar. Änderungen gelten nach wenigen Sekunden."]
+  return alt < 4 * 60000 ? ["da", "Dein MacBook ist erreichbar. Änderungen gelten in weniger als einer Minute."]
     : ["", `Dein MacBook war zuletzt ${tagNr(new Date()) === tagNr(new Date(netz.mac)) ? "um " + uhr(netz.mac) : "am " + datum(new Date(netz.mac)) + " um " + uhr(netz.mac)} erreichbar. Änderungen warten, bis es aufwacht.`];
 }
 const BEFEHL_NAME = { hinzufuegen: "Duft aufnehmen", aendern: "Preise ändern", pausieren: "Pausieren", loeschen: "Entfernen", abrufen: "Preis holen", scan: "Scan", scanzeit: "Uhrzeit", push: "Mitteilungen", shop: "Shop" };
@@ -447,10 +447,10 @@ function blattNeuheit(i) {
   const n = D.neu[i];
   if (!n) return null;
   const drauf = produkte().find((p) => kern(p.u) === kern(n.u));
-  const was = n.a === "n" ? `Neu bei ${e(n.s)} seit ${datum(ausIso(n.d))}.` : n.a === "w" ? `Seit ${datum(ausIso(n.d))} bei ${e(n.s)} wieder lieferbar.` : `Am ${datum(ausIso(n.d))} bei ${e(n.s)} um <b>${Math.abs(Math.round(n.pc))}\u202f%</b> gesenkt.`;
+  const was = n.a === "n" ? `Neu bei ${e(n.s)} seit ${datum(ausIso(n.d))}.` : n.a === "w" ? `Seit ${datum(ausIso(n.d))} bei ${e(n.s)} wieder lieferbar.` : `Am ${datum(ausIso(n.d))} bei ${e(n.s)} reduziert, aktuell <b>${Math.abs(Math.round(n.pc))}\u202f%</b> unter dem Preis davor.`;
   return `<div class="gross tafel${ton(n.f)}"><div class="bild">${bild(n.b)}</div>${n.f ? `<span class="familie">${familie(n.f)}</span>` : ""}</div>
     <div class="detail"><p class="marke">${e(n.m)}</p><h1>${e(n.n)}</h1><p class="zusatz">${e([n.g, n.s].filter(Boolean).join(", "))}</p>
-    <div class="jetzt"><span class="ziffer">${euro(n.p)}</span>${n.st && n.st > n.p ? `<p class="leise">statt ${euro(n.st)}</p>` : ""}</div><p class="urteil">${was}</p>
+    <div class="jetzt"><span class="ziffer">${euro(n.p)}</span>${n.st && n.st > n.p ? `<p class="leise">statt ${euro(n.st)}</p>` : ""}</div><p class="urteil">${was}${n.da === false ? " Zurzeit nicht lieferbar." : ""}</p>
     <a class="knopf${drauf ? "" : " hell"}" href="${link(n.u)}" target="_blank" rel="noopener noreferrer">Bei ${e(n.s)} ansehen ${sym("raus")}</a></div>
     ${drauf ? `<div class="teil"><p class="absatz">Steht auf deiner Liste.</p><button class="knopf hell" data-tu="duft" data-u="${e(drauf.u)}">Preisverlauf ansehen</button></div>`
     : `<div class="teil"><h2>Auf meine Liste</h2><label class="feld"><span>Zielpreis</span><input class="geld" id="ziel" inputmode="decimal" autocomplete="off" placeholder="keiner"><small>Ohne Zielpreis kommt der Alarm, sobald er weniger als ${euro(n.p)} kostet.</small></label>
