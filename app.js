@@ -3,7 +3,7 @@
    den persönlichen Link (#z=…) und wird nur an Google übertragen, nie an GitHub. */
 "use strict";
 
-const VERSION = "1.0.1";
+const VERSION = "1.0.2";
 const $ = (s, w) => (w || document).querySelector(s);
 const e = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const link = (u) => (/^https?:\/\//.test(u || "") ? e(u) : "");
@@ -562,7 +562,7 @@ async function google(nutzlast) {
     return await r.json();
   } finally { clearTimeout(t); }
 }
-let laeuft = false, nochmal = false, takt, zugangText = "";
+let laeuft = false, nochmal = false, aussetzer = 0, takt, zugangText = "";
 async function abgleichen() {
   if (!zugang) return;
   if (laeuft) { nochmal = true; return; }
@@ -576,7 +576,7 @@ async function abgleichen() {
     }
     const r = await google({ action: "app_lesen", stand: D ? D.stand : "" });
     if (!r.ok) throw Object.assign(new Error(r.fehler), { zugang: r.code === "schluessel" });
-    netzFehler = "";
+    netzFehler = ""; aussetzer = 0;
     fertigMelden(r.befehle);
     netz = { befehle: r.befehle, mac: r.mac, jetzt: r.jetzt, geholt: Date.now() };
     offen = offen.filter((b) => !r.befehle.some((x) => x.id === b.id));
@@ -585,6 +585,8 @@ async function abgleichen() {
     auffrischen();
   } catch (x) {
     if (x.zugang) { zugang = null; D = null; ["zugang", "daten", "netz"].forEach((k) => lager.schreiben(k, null)); zugangText = "Dieser Link ist nicht mehr gültig. Bitte füge den aktuellen ein."; zeichnen(); laeuft = false; return; }
+    // Google antwortet selten einmal nicht: erst zweimal still wiederholen
+    if (++aussetzer < 3 && navigator.onLine !== false) { laeuft = false; takt = setTimeout(abgleichen, 2500 * aussetzer); return; }
     netzFehler = navigator.onLine === false ? "Dein iPhone ist offline. Du siehst den letzten Stand." : "Google antwortet gerade nicht. Du siehst den letzten Stand.";
     if (!D) netzFehler = netzFehler.replace(" Du siehst den letzten Stand.", "");
     auffrischen();

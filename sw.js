@@ -1,6 +1,6 @@
 /* Hält nur die leere Oberfläche bereit, damit die App sofort und auch ohne Netz
    öffnet. Daten und Schlüssel laufen nie durch diesen Zwischenspeicher. */
-const FACH = "oberflaeche-1.0.1";
+const FACH = "oberflaeche-1.0.2";
 const DATEIEN = ["./", "app.css", "app.js", "schrift/ortica-light.woff2", "schrift/ortica-regular.woff2", "schrift/archivo.woff2", "bilder/symbol-180.png", "bilder/symbol-64.png"];
 
 self.addEventListener("install", (ev) => ev.waitUntil(caches.open(FACH).then((f) => f.addAll(DATEIEN.map((d) => new Request(d, { cache: "reload" })))).then(() => self.skipWaiting())));
