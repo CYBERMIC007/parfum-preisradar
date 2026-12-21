@@ -9,3 +9,5 @@ die Seite nichts an.
 - `schrift/`: Ortica (Collletttivo) und Archivo (Omnibus-Type), beide SIL Open Font License 1.1
 
 Die Programme dahinter liegen in einem eigenen, privaten Projekt.
+
+Vorschau ohne Zugang: Adresse mit `#vorschau` öffnen. Düfte, Shops und Preise darin sind erfunden (`beispiel.js`).

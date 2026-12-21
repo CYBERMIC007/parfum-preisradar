@@ -256,3 +256,20 @@ html.fest, html.fest body { overflow: hidden; }
 body.im-studio { background: #1c1d20; }
 .studio { min-height: 100vh; margin-bottom: calc(-1 * (var(--leiste) + var(--unten) + 36px)); padding-bottom: calc(var(--leiste) + var(--unten) + 36px); }
 #leiste.studio { min-height: 0; margin: 0; padding-bottom: calc(var(--unten) * .72); }
+
+/* ---------- Kaufen oder warten ---------- */
+.marker { display: inline-block; margin-right: 7px; padding: 1px 6px; font-weight: 600; font-size: 12px; line-height: 1.4; color: var(--tinte); box-shadow: inset 0 0 0 1px var(--linie); }
+.marker.kaufen { background: var(--signal); color: var(--auf-signal); box-shadow: none; }
+.marker.gut { box-shadow: inset 0 0 0 1px var(--signal); color: var(--signal); }
+.dreier { display: grid; grid-template-columns: repeat(3, 1fr); }
+.dreier button { font-size: 14px; padding: 0 0 6px 14px; border-left: 1px solid var(--linie); }
+.dreier button:first-child { padding-left: 0; border-left: 0; }
+.dreier .ziffer { font-size: 62px; margin-bottom: 6px; }
+.dreier .kaufen .ziffer { color: var(--signal); }
+.rat { margin-top: 22px; border-top: 1px solid var(--tinte); padding-top: 14px; }
+.rat h2 { font-size: 31px; } .rat.kaufen h2 { color: var(--signal); }
+.rat ul { padding: 0; margin-top: 8px; } .rat li { list-style: none; padding: 5px 0; line-height: 1.42; } .rat li b { font-weight: 600; }
+.rat .klein { margin-top: 7px; }
+.verlauf .neben { fill: none; stroke: var(--leise); stroke-width: 1; opacity: .5; }
+.verlauf.shops svg { height: auto; }
+.shopwahl { margin: -6px calc(-1 * var(--rand)) 0; } .shopsatz { margin: 6px 0 20px; } .shopsatz b { color: var(--tinte); font-weight: 600; } .shopstart { margin-bottom: 14px; }

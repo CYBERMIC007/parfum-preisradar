@@ -3,15 +3,16 @@
    den persönlichen Link (#z=…) und wird nur an Google übertragen, nie an GitHub. */
 "use strict";
 
-const VERSION = "1.0.2";
+const VERSION = "1.1.0-beta.1";
 const $ = (s, w) => (w || document).querySelector(s);
 const e = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const link = (u) => (/^https?:\/\//.test(u || "") ? e(u) : "");
+const link = (u) => (/^https?:\/\//.test(u || "") || (demo && /^data:image\/svg/.test(u || "")) ? e(u) : "");
 
 /* ---------- Speicher ---------- */
+let demo = false;                          // Vorschau mit erfundenen Beispieldaten: speichert und sendet nichts
 const lager = {
   lesen(k, sonst) { try { const v = localStorage.getItem("pp." + k); return v == null ? sonst : JSON.parse(v); } catch (x) { return sonst; } },
-  schreiben(k, v) { try { v == null ? localStorage.removeItem("pp." + k) : localStorage.setItem("pp." + k, JSON.stringify(v)); } catch (x) { /* Speicher voll oder gesperrt: geht auch ohne */ } },
+  schreiben(k, v) { if (demo) return; try { v == null ? localStorage.removeItem("pp." + k) : localStorage.setItem("pp." + k, JSON.stringify(v)); } catch (x) { /* Speicher voll oder gesperrt: geht auch ohne */ } },
 };
 
 /* ---------- Zustand ---------- */
@@ -19,6 +20,7 @@ let zugang = null;                         // { id, k } aus dem persönlichen Li
 let D = lager.lesen("daten", null);        // letztes Datenpaket
 let netz = lager.lesen("netz", { befehle: [], mac: 0, jetzt: 0, geholt: 0 });
 let offen = lager.lesen("offen", []);      // Änderungen, die Google noch nicht hat
+let verlaufShop = "";                      // hervorgehobener Shop im Vergleich
 let seite = "heute", blattInhalt = null, netzFehler = "";
 const filter = { duefte: "alle", sort: "marke", suche: "", neu: "n", shop: "alle", mehr: 1 };
 const rollen = {};                         // Scrollstand je Bereich
@@ -137,6 +139,42 @@ function lage(p) {
 }
 function heuteNr() { return D ? tagNr(ausIso(D.stand.slice(0, 10))) : tagNr(new Date()); }
 
+/* ---------- Kaufen oder warten? Die Ampel rechnet der Mac (empfehlung.py), hier wird sie nur in Worte gefasst ---------- */
+const AMPEL = {
+  kaufen: ["Kaufen", "Jetzt kaufen"], gut: ["Guter Preis", "Guter Preis"], ruhig: ["Stabil", "Warten bringt wenig"], normal: ["Üblich", "Üblicher Preis"],
+  warten: ["Warten", "Lieber warten"], frueh: ["Zu früh", "Noch zu früh für einen Rat"],
+};
+const ampel = (p) => (p.em && AMPEL[p.em.a] && p.x !== "pausiert" && p.p != null ? p.em.a : "");
+function ampelGruende(p) {
+  const t = (p.em.g || []).map(([k, a, b]) => ({
+    ziel: () => `Dein Zielpreis von <b>${euro(a)}</b> ist erreicht.`,
+    tief: () => `Er war in <b>${a} Tagen</b> Beobachtung noch nie billiger.`,
+    ueblich: () => `Er kostet <b>${Math.abs(a)}\u202f% ${a < 0 ? "weniger" : "mehr"}</b> als sonst. Üblich sind ${euro(b)}.`,
+    faellt: () => `Auf diesem Preis stand er schon ${b} Mal. <b>${a === b ? "Jedes Mal" : a + " Mal"}</b> wurde er binnen 30 Tagen mindestens 5\u202f% billiger.`,
+    ruhig: () => "Der Preis hat sich in den letzten 90 Tagen kaum bewegt.",
+    frueh: () => `Ich beobachte ihn erst seit ${a === 1 ? "einem Tag" : a + " Tagen"}. Nach zwei Wochen kommt hier ein Rat.`,
+  }[k] || (() => ""))()).filter(Boolean);
+  if (p.em.w) t.push(`Bei <b>${e(p.em.w[0])}</b> kostet er samt Versand ${euro(p.em.w[1])}, das sind <b>${euro(p.em.w[2])}</b> weniger.`);
+  return t;
+}
+/* Trefferquote des Rats aus der eigenen Preisgeschichte, erst ab 10 Fällen */
+function ampelBilanz(a) {
+  const r = D.rueckblick && D.rueckblick[a];
+  if (!r || r[0] < 10) return "";
+  const q = Math.round((100 * r[1]) / r[0]);
+  if (a === "warten") return `Bisher gab es diesen Rat bei deinen Düften ${r[0]} Mal. In ${q}\u202f% der Fälle wurde es binnen 30 Tagen mindestens 5\u202f% billiger.`;
+  if (a === "kaufen" || a === "gut") return `Bisher gab es diesen Rat bei deinen Düften ${r[0]} Mal. In ${100 - q}\u202f% der Fälle wurde es danach nicht mehr spürbar billiger.`;
+  return "";
+}
+function ampelBlock(p) {
+  const a = ampel(p);
+  if (!a) return "";
+  // Die Trefferquote gilt für den Rat aus dem Verlauf, nicht für einen erreichten Zielpreis
+  const b = (p.em.g || []).some((g) => g[0] === "ziel") ? "" : ampelBilanz(a);
+  const titel = p.em.w && /^(kaufen|gut)$/.test(a) ? "Kaufen, aber woanders" : AMPEL[a][1];
+  return `<div class="rat ${a}"><h2>${titel}</h2><ul>${ampelGruende(p).map((x) => `<li>${x}</li>`).join("")}</ul>${b ? `<p class="klein">${b}</p>` : ""}</div>`;
+}
+
 /* Ein Satz, der erklärt, warum der Preis gut ist (oder nicht) */
 function urteil(p, fett) {
   const b = (t) => (fett ? "<b>" + t + "</b>" : t);
@@ -160,7 +198,7 @@ function titelWahl(l) {
   return l.filter((p) => p.al && lieferbar(p) && istDuft(p) && p.b && p.x !== "pausiert" && !p.geht).map((p) => {
     const x = lage(p), frisch = h - x.seit <= 2 && x.vorher != null && x.vorher > p.p;
     const ruhe = x.zuletztTiefer == null ? h - x.erster : h - x.zuletztTiefer;
-    return { p, w: (frisch ? 2 : 0) + Math.min(ruhe / 45, 2) + (1 - p.p / p.sw) * 3 + (p.f ? 1.2 : 0) };
+    return { p, w: (ampel(p) === "kaufen" ? 3 : 0) + (frisch ? 2 : 0) + Math.min(ruhe / 45, 2) + (1 - p.p / p.sw) * 3 + (p.f ? 1.2 : 0) };
   }).sort((a, b) => b.w - a.w).map((x) => x.p);
 }
 
@@ -180,7 +218,7 @@ function spanne(p) {
 }
 function zeile(p, mitMarke) {
   const ruht = p.x === "pausiert" || p.p == null || p.geht;
-  const unter = p.wartet ? `<span class="wartet">${e(p.wartet)}</span>` : e(p.s);
+  const unter = p.wartet ? `<span class="wartet">${e(p.wartet)}</span>` : (/^(kaufen|warten|gut)$/.test(ampel(p)) ? `<span class="marker ${ampel(p)}">${AMPEL[ampel(p)][0]}</span>` : "") + e(p.s);
   return `<button class="zeile${ruht ? " ruht" : ""}" data-tu="duft" data-u="${e(p.u)}"><span class="tafel${ton(p.f)}">${bild(p.b, 1)}</span>
     <span class="mitte">${mitMarke && p.m ? `<span class="unter">${e(p.m)}</span>` : ""}<span class="name">${e(p.n)}</span><span class="unter">${unter}</span></span>
     <span class="rechts">${p.x === "pausiert" ? '<span class="weg">pausiert</span>' : p.p == null ? `<span class="weg">${p.x === "neu" || p.x === "wartet_auf_ersten_scan" ? "noch kein Preis" : "nicht lieferbar"}</span>` : `<span class="ziffer">${euro(p.p)}</span>${spanne(p)}`}</span></button>`;
@@ -196,7 +234,7 @@ const block = (html) => html.replace(/<span class="(marke|name|preis|shop|unter|
 /* ---------- Seite: Heute ---------- */
 function seiteHeute() {
   const l = produkte(), gut = titelWahl(l), t = gut[0], h = ausIso(D.stand.slice(0, 10));
-  const kopf = `<div class="kopf">Parfum Preisradar</div><div class="nummer"><span>Nr. ${D.ausgabe}</span><span>${h.toLocaleDateString("de-AT", { weekday: "long" })}</span><span>${datum(h)}</span></div>`;
+  const kopf = `<div class="kopf">Parfum Preisradar</div><div class="nummer">${demo ? "<span><b>Vorschau mit erfundenen Daten</b></span>" : `<span>Nr. ${D.ausgabe}</span>`}<span>${h.toLocaleDateString("de-AT", { weekday: "long" })}</span><span>${datum(h)}</span></div>`;
   let html;
   if (t) {
     html = `<button class="titel tafel${ton(t.f)}" data-tu="duft" data-u="${e(t.u)}">${kopf}<span class="b bild">${bild(t.b)}</span>
@@ -209,6 +247,10 @@ function seiteHeute() {
       <span class="b unter"><span class="b marke">${e(x.m)}</span><span class="b name">${e(x.n)}</span><span class="ziffer">${euro(x.p)}</span>
       <span class="b grund">Neu bei ${e(x.s)}. Von deiner Liste ist heute kein Duft günstig genug für einen Alarm.</span></span></button>`
       : `<div class="titel tafel">${kopf}<p class="grund">Von deiner Liste ist heute kein Duft günstig genug für einen Alarm.</p></div>`;
+  }
+  const zahlen = ["kaufen", "gut", "warten"].map((k) => [k, l.filter((p) => !p.geht && ampel(p) === k).length]);
+  if (zahlen.some((z) => z[1])) {
+    html += `<section><h2>Kaufen oder warten</h2><div class="dreier">${zahlen.map(([k, n]) => `<button class="${k}" data-tu="ampel" data-w="${k}"><span class="b ziffer">${n}</span>${AMPEL[k][0]}</button>`).join("")}</div></section>`;
   }
   // Derselbe Duft in zwei Shops: nur das bessere Angebot zeigen
   const gesehen = new Set(t ? [t.m + t.n] : []), weitere = [];
@@ -241,7 +283,10 @@ function laufText() {
 /* ---------- Seite: Meine Düfte ---------- */
 const DUFT_FILTER = {
   alle: ["Alle", (p) => !p.geht],
-  gut: ["Günstig", (p) => p.al && p.x !== "pausiert"],
+  kaufen: ["Kaufen", (p) => ampel(p) === "kaufen" && !p.geht],
+  gutpreis: ["Guter Preis", (p) => ampel(p) === "gut" && !p.geht],
+  warten: ["Warten", (p) => ampel(p) === "warten" && !p.geht],
+  gut: ["Unter Alarmpreis", (p) => p.al && p.x !== "pausiert"],
   fern: ["Noch zu teuer", (p) => p.p != null && !p.al && p.x !== "pausiert"],
   weg: ["Nicht lieferbar", (p) => p.p == null && p.x !== "pausiert"],
   pause: ["Pausiert", (p) => p.x === "pausiert"],
@@ -305,7 +350,7 @@ function seiteNeu() {
 }
 
 /* ---------- Seite: Steuerung ---------- */
-const PUSH = [["preisalarm", "Preisalarm", "Ein Duft von deiner Liste fällt unter deinen Ziel- oder Referenzpreis."], ["neu", "Neue Düfte", "Ein Shop nimmt einen neuen Duft auf."],
+const PUSH = [["uebersicht", "Eine Nachricht am Tag", "Alles Wichtige gesammelt am Morgen. Einzeln kommt nur ein neu erreichter Zielpreis oder ein neuer Tiefstpreis."], ["preisalarm", "Preisalarm", "Ein Duft von deiner Liste fällt unter deinen Ziel- oder Referenzpreis."], ["neu", "Neue Düfte", "Ein Shop nimmt einen neuen Duft auf."],
   ["wieder", "Wieder lieferbar", "Ein ausverkaufter Duft ist in einem der Shops zurück."], ["gesunken", "Preissenkungen in den Shops", ""],
   ["bestaetigung", "Tägliche Bestätigung", "Kurze Nachricht, wenn es nichts Neues gibt."]];
 let neueZeit = "";
@@ -347,7 +392,7 @@ function seiteSteuerung() {
       <p class="zustand ${kl}"><i></i><span>${e(text)}</span></p></div>
     <section><button class="knopf" data-tu="scan"${scan ? " disabled" : ""}>${scan ? (scan.status === "läuft" ? "Scan läuft" : "Scan wartet auf dein MacBook") : "Jetzt alle Preise prüfen"}</button>
       <p class="klein unterknopf">Dauert rund drei Minuten und schickt Preisalarme wie am Morgen.</p></section>
-    <section><h2>Mitteilungen</h2><div>${PUSH.map(([k, n, t]) => schalter("push", k, x.push[k], n, t || `Ein Duft wird um mindestens ${x.gesunken_ab}\u202f% billiger.`)).join("")}</div></section>
+    <section><h2>Mitteilungen</h2><div>${PUSH.filter(([k]) => k in x.push && !(x.push.uebersicht && /^(wieder|gesunken|bestaetigung)$/.test(k))).map(([k, n, t]) => schalter("push", k, x.push[k], n, t || `Ein Duft wird um mindestens ${x.gesunken_ab}\u202f% billiger.`)).join("")}</div></section>
     <section><h2>Shops für Neuheiten</h2><div>${Object.entries(x.shops).map(([n, an]) => { const s = D.shops.find((y) => y.shop === n) || {}; return schalter("shop", n, an, n, s.produkte ? `${zahl(s.duft)} Düfte, zuletzt gelesen am ${String(s.lauf).replace(/^(\d\d)\.(\d\d)\.\d{4} (\d\d:\d\d).*$/, "$1.$2. um $3")}` : ""); }).join("")}</div></section>
     ${protokoll.length ? `<section class="protokoll"><h2>Letzte Änderungen</h2><ul>${protokoll.map((b) => `<li class="${b.status === "fehler" ? "f" : ""}"><span>${e(befehlName(b))}</span><time>${wann(b.t)}</time><small>${b.status === "wartet" ? (b.meldung ? e(b.meldung) : "Wartet auf dein MacBook.") : e(b.meldung) || (b.status === "läuft" ? "Läuft gerade." : "")}</small></li>`).join("")}</ul></section>` : ""}
     <section><h2>Darstellung</h2><div class="wahl">${[["auto", "Wie iPhone"], ["hell", "Hell"], ["dunkel", "Dunkel"]].map(([k, n]) => `<button data-tu="ansicht" data-w="${k}" aria-pressed="${lager.lesen("ansicht", "auto") === k}">${n}</button>`).join("")}</div></section>
@@ -364,7 +409,7 @@ function blattDuft(u) {
   let h = `<div class="gross tafel${ton(p.f)}"><div class="bild">${bild(p.b)}</div>${p.f ? `<span class="familie">${familie(p.f)}</span>` : ""}</div>
     <div class="detail"><p class="marke">${e(p.m)}</p><h1>${e(p.n)}</h1><p class="zusatz">${e([p.g, p.s].filter(Boolean).join(", "))}</p>
     ${p.p != null ? `<div class="jetzt"><span class="ziffer">${euro(p.p)}</span>${p.lp ? `<p class="leise">statt ${euro(p.lp)}${notino ? "<br>oft nur mit Gutscheincode" : ""}</p>` : ""}</div>` : ""}
-    <p class="urteil">${ruht ? "Pausiert. Der Preis wird zurzeit nicht geprüft." : urteil(p, 1)}</p>
+    ${ampelBlock(p) || `<p class="urteil">${ruht ? "Pausiert. Der Preis wird zurzeit nicht geprüft." : urteil(p, 1)}</p>`}
     ${p.wartet ? `<p class="wartet">${e(p.wartet)}</p>` : ""}
     <a class="knopf" href="${link(p.u)}" target="_blank" rel="noopener noreferrer">Bei ${e(p.s)} ansehen ${sym("raus")}</a></div>`;
   if (p.v.filter((x) => x[1] != null).length) {
@@ -373,7 +418,7 @@ function blattDuft(u) {
       ${spanneTage > 30 ? `<div class="reiter zweit zeitraum">${[[30, "30 Tage"], [90, "90 Tage"], [9999, "Alles"]].map(([k, n]) => `<button data-tu="zeitraum" data-w="${k}" aria-pressed="${zeitraum === k}">${n}</button>`).join("")}</div>` : ""}
       <dl class="werte">${wert("Tiefster", l.tief)}${wert("Höchster", l.hoch)}${l.vorher != null ? `<div><dt>Davor</dt><dd><span class="ziffer">${euro(l.vorher)}</span><small>bis ${datum(ausTag(l.vorherBis))}</small></dd></div>` : ""}</dl></div>`;
   }
-  if (g) h += `<div class="teil${ton(p.f)}"><h2>Was er anderswo kostet</h2><div>${g.ang.map(angebot).join("")}</div><p class="klein vhinweis">Preise samt Versand nach Österreich für eine einzelne Bestellung.</p></div>`;
+  if (g) h += `<div class="teil${ton(p.f)}"><h2>Was er anderswo kostet</h2>${shopVerlauf(g)}<div>${g.ang.map(angebot).join("")}</div><p class="klein vhinweis">Preise samt Versand nach Österreich für eine einzelne Bestellung.</p></div>`;
   if (!p.geht) {
     h += `<div class="teil"><h2>Dein Preisalarm</h2><div class="paar"><label class="feld"><span>Zielpreis</span><input class="geld" id="ziel" inputmode="decimal" autocomplete="off" placeholder="keiner" value="${eingabe(p.z)}"></label>
       <label class="feld"><span>Referenzpreis</span><input class="geld" id="ref" inputmode="decimal" autocomplete="off" placeholder="keiner" value="${eingabe(p.ref)}"></label></div>
@@ -398,10 +443,43 @@ function angebot(a) {
     <span class="dazu">${a.e == null ? "ohne Versand" : a.v === 0 ? "Versand gratis" : `${euro(a.p)}<br>+ ${euro(a.v)} Versand`}</span></${zu}>`;
 }
 
+/* ---------- Verlauf je Shop: alle Linien fein, die gewählte kräftig ---------- */
+function shopVerlauf(g) {
+  const sv = Object.entries(g.sv || {}).filter(([, v]) => v.some((x) => x[1] != null));
+  if (!sv.length) return "";
+  const ab = Math.min(...sv.map(([, v]) => v[0][0]));
+  if (heuteNr() - ab < 3) return `<p class="klein shopstart">Der Verlauf je Shop wird seit ${datum(ausTag(ab))} aufgezeichnet und füllt sich ab jetzt.</p>`;
+  if (!sv.some(([s]) => s === verlaufShop)) verlaufShop = (g.ang.find((a) => a.r === 1 && g.sv[a.s]) || { s: sv[0][0] }).s;
+  const ordnung = sv.map(([s]) => s).sort((a, b) => (g.ang.findIndex((x) => x.s === a) + 99) % 99 - (g.ang.findIndex((x) => x.s === b) + 99) % 99);
+  return `<div class="reiter zweit shopwahl">${ordnung.map((s) => `<button data-tu="shopwahl" data-w="${e(s)}" aria-pressed="${s === verlaufShop}">${e(s)}</button>`).join("")}</div>${shopKurven(g, sv, ab)}`;
+}
+function shopKurven(g, sv, ab) {
+  const B = Math.min(560, window.innerWidth || 393), H = 190, oben = 26, unten = 26, ende = heuteNr(), start = Math.max(ab, ende - 180);
+  const alle = sv.flatMap(([, v]) => v.map((x) => x[1])).filter((x) => x != null);
+  let lo = Math.min(...alle), hi = Math.max(...alle);
+  const luft = Math.max((hi - lo) * 0.12, hi * 0.03); lo -= luft; hi += luft;
+  const X = (t) => ((t - start) / (ende + 1 - start)) * B, Y = (p) => oben + (1 - (p - lo) / (hi - lo)) * (H - oben - unten), f = (n) => n.toFixed(1);
+  const pfad = (v) => {
+    let d = "", an = false;
+    v.forEach(([t, p], i) => {
+      const bis = i + 1 < v.length ? v[i + 1][0] : ende + 1;
+      if (bis <= start) return;
+      if (p == null) { an = false; return; }
+      d += (an ? `V${f(Y(p))}` : `M${f(X(Math.max(t, start)))} ${f(Y(p))}`) + `H${f(X(bis))}`; an = true;
+    });
+    return d;
+  };
+  const w = g.sv[verlaufShop], pr = w.filter((x) => x[1] != null), tief = pr.reduce((a, b) => (b[1] < a[1] ? b : a)), jetzt = w[w.length - 1][1];
+  return `<div class="verlauf shops"><svg viewBox="0 0 ${B} ${H}" role="img" aria-label="Preisverlauf samt Versand bei ${e(sv.map((x) => x[0]).join(", "))}. Hervorgehoben: ${e(verlaufShop)}.">
+    ${sv.filter(([s]) => s !== verlaufShop).map(([, v]) => `<path class="neben" d="${pfad(v)}"/>`).join("")}<path class="kante" d="${pfad(w)}"/>
+    <text x="20" y="${H - 7}">${datum(ausTag(start))}</text><text x="${B - 20}" y="${H - 7}" text-anchor="end">heute</text></svg></div>
+    <p class="klein shopsatz"><b>${e(verlaufShop)}</b>: ${jetzt == null ? "zurzeit nicht lieferbar" : `jetzt ${euro(jetzt)}`}, am günstigsten ${euro(tief[1])} am ${datum(ausTag(tief[0]))}. Alle Preise samt Versand.</p>`;
+}
+
 /* ---------- Preisverlauf zeichnen ---------- */
 function verlaufZeichnen() {
   const k = $("#verlauf");
-  if (!k) return;
+  if (!k) return;                          // eigener Verlauf; der je Shop kommt fertig aus shopVerlauf()
   const p = produkte().find((x) => x.u === k.dataset.u);
   if (!p) return;
   const B = k.clientWidth || 393, H = 210, oben = 20, unten = 26, rand = 20, ende = heuteNr();
@@ -473,7 +551,7 @@ function seiteZugang(text) {
   return `<div class="zugang"><div class="kopf">Parfum Preisradar</div><svg class="flakon" viewBox="0 0 24 24" aria-hidden="true">${FLAKON}</svg>
     <p class="absatz">${e(text || "Öffne deinen persönlichen Link oder füge ihn hier ein.")}</p>
     <label class="feld"><span>Persönlicher Link</span><input id="zlink" type="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://"></label>
-    <p class="fehler" id="fehler"></p><button class="knopf" data-tu="zugang">Öffnen</button></div>`;
+    <p class="fehler" id="fehler"></p><button class="knopf" data-tu="zugang">Öffnen</button><button class="knopf hell" data-tu="vorschau">Mit Beispieldaten ansehen</button></div>`;
 }
 function zugangLesen(text) {
   const m = /[#&]z=([A-Za-z0-9_-]{40,120})~([A-Za-z0-9_-]{24,80})/.exec(text || "");
@@ -564,7 +642,7 @@ async function google(nutzlast) {
 }
 let laeuft = false, nochmal = false, aussetzer = 0, takt, zugangText = "";
 async function abgleichen() {
-  if (!zugang) return;
+  if (!zugang || demo) return;
   if (laeuft) { nochmal = true; return; }
   laeuft = true; nochmal = false; clearTimeout(takt);
   try {
@@ -612,11 +690,38 @@ function auffrischen() {
   if (!blattInhalt) zeichnen(true);
 }
 function befehl(art, daten, text) {
+  if (demo) { vorschauBefehl(art, daten); return; }
   const z = new Uint8Array(12); crypto.getRandomValues(z);
   offen.push({ id: "b-" + Array.from(z, (b) => b.toString(36).padStart(2, "0")).join(""), t: Date.now(), art, daten: daten || {} });
   lager.schreiben("offen", offen);
   if (text) melden(text);
   letztesBild = ""; auffrischen(); abgleichen();
+}
+
+/* ---------- Vorschau: erfundene Beispieldaten, ohne MacBook, ohne Google, ohne Schlüssel ---------- */
+function vorschauStarten() {
+  const los = () => {
+    demo = true; zugang = { id: "", k: "" }; offen = []; netzFehler = "";
+    D = window.beispielDaten(tagNr(new Date())); netz = { befehle: [], mac: Date.now(), jetzt: Date.now(), geholt: Date.now() };
+    seite = "heute"; zeichnen(); melden("Vorschau mit erfundenen Düften und Preisen.");
+  };
+  if (window.beispielDaten) { los(); return; }
+  const s = document.createElement("script");
+  s.src = "beispiel.js"; s.onload = los; s.onerror = () => melden("Die Beispieldaten sind gerade nicht erreichbar.");
+  document.head.append(s);
+}
+function vorschauBefehl(art, d) {
+  const p = D.produkte.find((x) => x.u === d.url);
+  if (art === "pausieren") p.x = d.an ? "pausiert" : "aktiv";
+  else if (art === "loeschen") D.produkte = D.produkte.filter((x) => x !== p);
+  else if (art === "aendern") { if ("ziel" in d) p.z = d.ziel; if ("ref" in d) p.ref = d.ref; p.sw = p.z != null ? p.z : p.ref; p.al = p.p != null && p.sw != null && p.p < p.sw; }
+  else if (art === "push") D.einst.push[d.was] = d.an;
+  else if (art === "shop") D.einst.shops[d.name] = d.an;
+  else if (art === "scanzeit") D.einst.scan_zeit = d.zeit;
+  else { melden("Das geht nur mit deinen echten Daten."); return; }
+  melden("In der Vorschau geändert."); letztesBild = "";
+  if (blattInhalt && !blattZeichnen(true)) blattZu();
+  if (!blattInhalt) zeichnen(true);
 }
 
 /* ---------- Eingaben ---------- */
@@ -636,6 +741,9 @@ const TU = {
   neuheit: (d) => blattOeffnen({ art: "neuheit", i: Number(d.i) }),
   plus: () => blattOeffnen({ art: "plus" }),
   zu: () => blattZu(),
+  ampel: (d) => { filter.duefte = d.w === "gut" ? "gutpreis" : d.w; filter.sort = "ersparnis"; rollen.duefte = 0; seiteWechseln("duefte"); },
+  shopwahl: (d) => { verlaufShop = d.w; blattZeichnen(true); },
+  vorschau: () => vorschauStarten(),
   zeitraum: (d) => { zeitraum = Number(d.w); blattZeichnen(true); },
   frage: () => { loeschFrage = true; blattZeichnen(true); },
   speichern: (d) => {
@@ -712,6 +820,7 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", randfarbe)
 ansichtSetzen(lager.lesen("ansicht", "auto"));
 const ausLink = zugangLesen(location.hash) || lager.lesen("zugang", null);
 if (ausLink) zugangSetzen(ausLink);
+else if (location.hash === "#vorschau") vorschauStarten();
 if (D && D.v !== 1) D = null;
 zeichnen();
 abgleichen();
