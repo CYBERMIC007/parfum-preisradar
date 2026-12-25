@@ -273,3 +273,5 @@ body.im-studio { background: #1c1d20; }
 .verlauf .neben { fill: none; stroke: var(--leise); stroke-width: 1; opacity: .5; }
 .verlauf.shops svg { height: auto; }
 .shopwahl { margin: -6px calc(-1 * var(--rand)) 0; } .shopsatz { margin: 6px 0 20px; } .shopsatz b { color: var(--tinte); font-weight: 600; } .shopstart { margin-bottom: 14px; }
+
+.unterkopf { margin-bottom: 14px; }

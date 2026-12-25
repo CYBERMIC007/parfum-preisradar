@@ -3,7 +3,7 @@
    den persönlichen Link (#z=…) und wird nur an Google übertragen, nie an GitHub. */
 "use strict";
 
-const VERSION = "1.1.0-beta.1";
+const VERSION = "1.2.0-beta.1";
 const $ = (s, w) => (w || document).querySelector(s);
 const e = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const link = (u) => (/^https?:\/\//.test(u || "") || (demo && /^data:image\/svg/.test(u || "")) ? e(u) : "");
@@ -354,11 +354,17 @@ const PUSH = [["uebersicht", "Eine Nachricht am Tag", "Alles Wichtige gesammelt 
   ["wieder", "Wieder lieferbar", "Ein ausverkaufter Duft ist in einem der Shops zurück."], ["gesunken", "Preissenkungen in den Shops", ""],
   ["bestaetigung", "Tägliche Bestätigung", "Kurze Nachricht, wenn es nichts Neues gibt."]];
 let neueZeit = "";
+/* Ein Shop ist entweder ein ganzer Katalog (Neuheiten) oder einer der Suche. */
+const shopAn = (x, n) => (n in x.shops ? x.shops[n] : !!((x.suche || {})[n] || {}).an);
+function shopSchalten(x, n, an) {
+  if (n in x.shops) x.shops[n] = an;
+  else if (x.suche && x.suche[n]) x.suche[n].an = an;
+}
 function einstellung() {
   const x = JSON.parse(JSON.stringify(D.einst));
   unterwegs().forEach((b) => {
     if (b.art === "push" && b.d.was in x.push) x.push[b.d.was] = b.d.an;
-    if (b.art === "shop" && b.d.name in x.shops) x.shops[b.d.name] = b.d.an;
+    if (b.art === "shop") shopSchalten(x, b.d.name, b.d.an);
     if (b.art === "scanzeit") x.scan_zeit = b.d.zeit;
   });
   return x;
@@ -394,6 +400,7 @@ function seiteSteuerung() {
       <p class="klein unterknopf">Dauert rund drei Minuten und schickt Preisalarme wie am Morgen.</p></section>
     <section><h2>Mitteilungen</h2><div>${PUSH.filter(([k]) => k in x.push && !(x.push.uebersicht && /^(wieder|gesunken|bestaetigung)$/.test(k))).map(([k, n, t]) => schalter("push", k, x.push[k], n, t || `Ein Duft wird um mindestens ${x.gesunken_ab}\u202f% billiger.`)).join("")}</div></section>
     <section><h2>Shops für Neuheiten</h2><div>${Object.entries(x.shops).map(([n, an]) => { const s = D.shops.find((y) => y.shop === n) || {}; return schalter("shop", n, an, n, s.produkte ? `${zahl(s.duft)} Düfte, zuletzt gelesen am ${String(s.lauf).replace(/^(\d\d)\.(\d\d)\.\d{4} (\d\d:\d\d).*$/, "$1.$2. um $3")}` : ""); }).join("")}</div></section>
+    ${Object.keys(x.suche || {}).length ? `<section><h2>Shops für den Preisvergleich</h2><p class="klein unterkopf">Hier wird jeder deiner Düfte zusätzlich gesucht, auch gleich nach dem Aufnehmen. Alle geprüft und mit Versand nach Österreich.</p><div>${Object.entries(x.suche).map(([n, s]) => schalter("shop", n, s.an, n, s.t)).join("")}</div></section>` : ""}
     ${protokoll.length ? `<section class="protokoll"><h2>Letzte Änderungen</h2><ul>${protokoll.map((b) => `<li class="${b.status === "fehler" ? "f" : ""}"><span>${e(befehlName(b))}</span><time>${wann(b.t)}</time><small>${b.status === "wartet" ? (b.meldung ? e(b.meldung) : "Wartet auf dein MacBook.") : e(b.meldung) || (b.status === "läuft" ? "Läuft gerade." : "")}</small></li>`).join("")}</ul></section>` : ""}
     <section><h2>Darstellung</h2><div class="wahl">${[["auto", "Wie iPhone"], ["hell", "Hell"], ["dunkel", "Dunkel"]].map(([k, n]) => `<button data-tu="ansicht" data-w="${k}" aria-pressed="${lager.lesen("ansicht", "auto") === k}">${n}</button>`).join("")}</div></section>
     <section class="ende"><p class="klein">Daten vom ${e(D.stand.slice(8, 10) + "." + D.stand.slice(5, 7) + ". um " + D.stand.slice(11, 16))} Uhr. App ${VERSION}.</p></section></div>`;
@@ -716,7 +723,7 @@ function vorschauBefehl(art, d) {
   else if (art === "loeschen") D.produkte = D.produkte.filter((x) => x !== p);
   else if (art === "aendern") { if ("ziel" in d) p.z = d.ziel; if ("ref" in d) p.ref = d.ref; p.sw = p.z != null ? p.z : p.ref; p.al = p.p != null && p.sw != null && p.p < p.sw; }
   else if (art === "push") D.einst.push[d.was] = d.an;
-  else if (art === "shop") D.einst.shops[d.name] = d.an;
+  else if (art === "shop") shopSchalten(D.einst, d.name, d.an);
   else if (art === "scanzeit") D.einst.scan_zeit = d.zeit;
   else { melden("Das geht nur mit deinen echten Daten."); return; }
   melden("In der Vorschau geändert."); letztesBild = "";
@@ -776,7 +783,7 @@ const TU = {
   },
   scan: () => befehl("scan", {}, "Scan wird gestartet."),
   push: (d) => befehl("push", { was: d.w, an: !einstellung().push[d.w] }),
-  shop: (d) => befehl("shop", { name: d.w, an: !einstellung().shops[d.w] }),
+  shop: (d) => befehl("shop", { name: d.w, an: !shopAn(einstellung(), d.w) }),
   zeit: () => { const z = neueZeit; neueZeit = ""; befehl("scanzeit", { zeit: z }, "Uhrzeit wird umgestellt."); },
   ansicht: (d) => { lager.schreiben("ansicht", d.w); ansichtSetzen(d.w); zeichnen(true); },
   neuladen: () => { netzFehler = ""; zeichnen(); abgleichen(); },
